@@ -1,0 +1,959 @@
+extends Control
+var tokens = preload("res://tokens.gd").new()
+const SiegeHeight=preload("res://siege_height.gd")
+const BrynGate=preload("res://campaigns/stormking/bryn_gate.gd")
+const TownDefenses=preload("res://campaigns/stormking/defenses.gd")
+const ProneNotice=preload("res://prone_notice.gd")
+const CreatureCards=preload("res://creature_cards.gd")
+const TWO_HANDED = ["Greatsword","Greataxe","Longbow","Shortbow","Greatclub","Light Crossbow"]
+const Bag=preload("res://satchel.gd")
+const ExtendedSpecies=preload("res://extended_species.gd")
+var direct_sunlight=false
+const SpeciesCore=preload("res://species_core.gd")
+const Origin=preload("res://origin_feats.gd")
+const SpeciesUI=preload("res://species_ui.gd")
+const TempHP=preload("res://temporary_hp.gd")
+const Throws=preload("res://thrown_recovery.gd")
+var equipment_view: VBoxContainer
+var sheet_summary: Label
+var sheet_index: int = -1
+var equipment_session_changed: bool = false
+var maneuver_button: Button
+var escape_button: Button
+const Stealth=preload("res://stealth.gd")
+const Craft=preload("res://spellcraft.gd")
+const Charms=preload("res://enchantments.gd")
+const Hazards=preload("res://spell_terrain.gd")
+const SpellArt=preload("res://spell_art.gd")
+var wall_points=[]
+var repeat_button:Button
+const Arcana=preload("res://battle_spells.gd")
+const ControlMagic=preload("res://spell_conditions.gd")
+const Zones=preload("res://spell_areas.gd")
+const Unravel=preload("res://unravel.gd")
+var stabilize_button:Button
+const FirstAid=preload("res://first_aid.gd")
+var wake_button:Button
+var notice_spikes:Button
+const Focus=preload("res://sustained_magic.gd")
+const Spirit=preload("res://spiritual_weapon.gd")
+var relic_power_button:Button
+var spirit_button:Button
+var utilize_button:Button
+var spell_button: Button
+const MapTargets=preload("res://map_targets.gd")
+var map_selector
+var spell_choice := ""
+var spell_menu: AcceptDialog
+var spell_payment := "slot"
+var modal_pending := false
+var slot_level := 1
+var slot_cast_this_turn := false
+var vines: Dictionary = {}
+var fog: Dictionary = {}
+var concentration := ""
+var concentration_round := 0
+var mark_target := -1
+var mark_charges := 2
+var potion_button: Button
+const Potions=preload("res://potions.gd")
+var second_wind_button: Button
+var action_surge_button: Button
+const Arena = preload('res://arena.gd')
+var rng := RandomNumberGenerator.new()
+var units: Array = []
+var terrain: Dictionary = {}
+var ground_items: Dictionary = {}
+var map_size := Vector2i(12,12)
+var map_title := "Ruined Hall"
+var arena: Arena
+var info: VBoxContainer
+var root: VBoxContainer
+var count := 3
+var roster: Array[String] = ["Goblin","Goblin","Goblin"]
+const MONSTERS = {"Giant Centipede": {"kind": "Giant Centipede", "race": "Small Beast", "cr": "1/4", "hp": 4, "max_hp": 4, "ac": 13, "natural_ac": 13, "speed": 30, "stats": [5, 14, 12, 1, 7, 3], "melee": ["Bite", 1, 4, 4, 2], "ranged_attack": [], "traits_list": ["centipede_venom"]}, "Giant Inferno Spider": {"kind": "Giant Inferno Spider", "race": "Large Monstrosity", "cr": "1", "hp": 32, "max_hp": 32, "ac": 14, "natural_ac": 14, "speed": 30, "stats": [14, 14, 12, 2, 11, 4], "melee": ["Flaming Bite", 1, 8, 5, 2], "ranged_attack": [], "traits_list": ["inferno_bite", "burning_web"]}, "Wolf": {"kind": "Wolf", "race": "Medium Beast", "cr": "1/4", "hp": 11, "max_hp": 11, "ac": 12, "natural_ac": 12, "speed": 40, "stats": [14, 15, 12, 3, 12, 6], "melee": ["Bite", 1, 6, 4, 2], "ranged_attack": [], "traits_list": ["pack", "prone"]}, "Giant Rat": {"kind": "Giant Rat", "race": "Small Beast", "cr": "1/8", "hp": 7, "max_hp": 7, "ac": 13, "natural_ac": 13, "speed": 30, "stats": [7, 16, 11, 2, 10, 4], "melee": ["Bite", 1, 4, 5, 3], "ranged_attack": [], "traits_list": ["pack"]}, "Skeleton": {"kind": "Skeleton", "race": "Medium Undead", "cr": "1/4", "hp": 13, "max_hp": 13, "ac": 14, "natural_ac": 14, "speed": 30, "stats": [10, 16, 15, 6, 8, 5], "melee": ["Shortsword", 1, 6, 5, 3], "ranged_attack": ["Shortbow", 1, 6, 5, 3, 80, 320], "traits_list": ["undead"]}, "Zombie": {"kind": "Zombie", "race": "Medium Undead", "cr": "1/4", "hp": 22, "max_hp": 22, "ac": 8, "natural_ac": 8, "speed": 20, "stats": [13, 6, 16, 3, 6, 5], "melee": ["Slam", 1, 6, 3, 1], "ranged_attack": [], "traits_list": ["fortitude"]}, "Bandit": {"kind": "Bandit", "race": "Medium Humanoid", "cr": "1/8", "hp": 11, "max_hp": 11, "ac": 12, "natural_ac": 12, "speed": 30, "stats": [11, 12, 12, 10, 10, 10], "melee": ["Scimitar", 1, 6, 3, 1], "ranged_attack": ["Light Crossbow", 1, 8, 3, 1, 80, 320], "traits_list": []}, "Kobold Warrior": {"kind": "Kobold Warrior", "race": "Small Dragon", "cr": "1/8", "hp": 5, "max_hp": 5, "ac": 12, "natural_ac": 12, "speed": 30, "stats": [7, 15, 9, 8, 7, 8], "melee": ["Dagger", 1, 4, 4, 2], "ranged_attack": ["Sling", 1, 4, 4, 2, 30, 120], "traits_list": ["pack"]}, "Ogre": {"kind": "Ogre", "race": "Large Giant", "cr": "2", "hp": 68, "max_hp": 68, "ac": 11, "natural_ac": 11, "speed": 40, "stats": [19, 8, 16, 5, 7, 7], "melee": ["Greatclub", 2, 8, 6, 4], "ranged_attack": ["Javelin", 2, 6, 6, 4, 30, 120], "traits_list": []}, "Black Bear": {"kind": "Black Bear", "race": "Medium Beast", "cr": "1/2", "hp": 19, "max_hp": 19, "ac": 11, "natural_ac": 11, "speed": 30, "stats": [15, 10, 14, 2, 12, 7], "melee": ["Rend", 1, 6, 4, 2], "ranged_attack": [], "traits_list": ["multi"]}, "Noble": {"kind": "Noble", "race": "Medium Humanoid", "cr": "1/8", "hp": 9, "max_hp": 9, "ac": 15, "natural_ac": 15, "speed": 30, "stats": [11, 12, 11, 12, 14, 16], "melee": ["Rapier", 1, 8, 3, 1], "ranged_attack": [], "traits_list": ["parry"]}, "Dire Wolf": {"kind": "Dire Wolf", "race": "Large Beast", "cr": "1", "hp": 22, "max_hp": 22, "ac": 14, "natural_ac": 14, "speed": 50, "stats": [17, 15, 15, 3, 12, 7], "melee": ["Bite", 1, 10, 5, 3], "ranged_attack": [], "traits_list": ["pack", "prone"]}, "Giant Spider": {"kind": "Giant Spider", "race": "Large Beast", "cr": "1", "hp": 26, "max_hp": 26, "ac": 14, "natural_ac": 14, "speed": 30, "stats": [14, 16, 12, 2, 11, 4], "melee": ["Bite", 1, 8, 5, 3], "ranged_attack": [], "traits_list": ["poison_bite"]}, "Brown Bear": {"kind": "Brown Bear", "race": "Large Beast", "cr": "1", "hp": 34, "max_hp": 34, "ac": 11, "natural_ac": 11, "speed": 40, "stats": [17, 12, 15, 2, 13, 7], "melee": ["Rend", 2, 6, 5, 3], "ranged_attack": [], "traits_list": ["multi"]}, "Bugbear Warrior": {"kind": "Bugbear Warrior", "race": "Medium Fey", "cr": "1", "hp": 27, "max_hp": 27, "ac": 16, "natural_ac": 16, "speed": 30, "stats": [15, 14, 13, 8, 11, 9], "melee": ["Morningstar", 2, 8, 4, 2], "ranged_attack": [], "traits_list": []}, "Hobgoblin Warrior": {"kind": "Hobgoblin Warrior", "race": "Medium Fey", "cr": "1/2", "hp": 11, "max_hp": 11, "ac": 18, "natural_ac": 18, "speed": 30, "stats": [13, 12, 12, 10, 10, 9], "melee": ["Longsword", 1, 8, 3, 1], "ranged_attack": ["Longbow", 1, 8, 3, 1, 150, 600], "traits_list": ["martial"]}, "Orc": {"kind": "Orc", "race": "Medium Humanoid", "cr": "1/2", "hp": 15, "max_hp": 15, "ac": 13, "natural_ac": 13, "speed": 30, "stats": [16, 12, 16, 7, 11, 10], "melee": ["Greataxe", 1, 12, 5, 3], "ranged_attack": ["Javelin", 1, 6, 5, 3, 30, 120], "traits_list": []}, "Ghoul": {"kind": "Ghoul", "race": "Medium Undead", "cr": "1", "hp": 22, "max_hp": 22, "ac": 12, "natural_ac": 12, "speed": 30, "stats": [13, 15, 10, 7, 10, 6], "melee": ["Claw", 2, 4, 4, 2], "ranged_attack": [], "traits_list": []}, "Wight": {"kind": "Wight", "race": "Medium Undead", "cr": "3", "hp": 45, "max_hp": 45, "ac": 14, "natural_ac": 14, "speed": 30, "stats": [15, 14, 16, 10, 13, 15], "melee": ["Longsword", 1, 8, 4, 2], "ranged_attack": ["Longbow", 1, 8, 4, 2, 150, 600], "traits_list": ["multi"]}, "Mimic": {"kind": "Mimic", "race": "Medium Monstrosity", "cr": "2", "hp": 58, "max_hp": 58, "ac": 12, "natural_ac": 12, "speed": 15, "stats": [17, 12, 15, 5, 13, 8], "melee": ["Bite", 1, 8, 5, 3], "ranged_attack": [], "traits_list": []}, "Troll": {"kind": "Troll", "race": "Large Giant", "cr": "5", "hp": 84, "max_hp": 84, "ac": 15, "natural_ac": 15, "speed": 30, "stats": [18, 13, 20, 7, 9, 7], "melee": ["Claw", 2, 6, 7, 4], "ranged_attack": [], "traits_list": ["multi", "regen"]}, "Owlbear": {"kind": "Owlbear", "race": "Large Monstrosity", "cr": "3", "hp": 59, "max_hp": 59, "ac": 13, "natural_ac": 13, "speed": 40, "stats": [20, 12, 17, 3, 12, 7], "melee": ["Rend", 2, 8, 7, 5], "ranged_attack": [], "traits_list": ["multi"]}, "Minotaur": {"kind": "Minotaur", "race": "Large Monstrosity", "cr": "3", "hp": 76, "max_hp": 76, "ac": 14, "natural_ac": 14, "speed": 40, "stats": [18, 11, 16, 6, 16, 9], "melee": ["Gore", 2, 8, 6, 4], "ranged_attack": [], "traits_list": ["prone"]}, "Green Dragon Wyrmling": {"kind": "Green Dragon Wyrmling", "race": "Medium Dragon", "cr": "2", "hp": 38, "max_hp": 38, "ac": 17, "natural_ac": 17, "speed": 30, "stats": [15, 12, 13, 14, 11, 13], "melee": ["Bite", 1, 10, 4, 2], "ranged_attack": [], "traits_list": ["breath"], "fly_speed": 60, "breath_range": 15, "breath_dice": 6, "breath_sides": 6, "breath_dc": 11, "breath_stat": 2, "breath_name": "Poison Breath"}, "Young Red Dragon": {"kind": "Young Red Dragon", "race": "Large Dragon", "cr": "10", "hp": 178, "max_hp": 178, "ac": 18, "natural_ac": 18, "speed": 40, "stats": [23, 10, 21, 14, 11, 19], "melee": ["Rend", 2, 10, 10, 6], "ranged_attack": [], "traits_list": ["multi", "breath"], "fly_speed": 80, "breath_range": 30, "breath_dice": 16, "breath_sides": 6, "breath_dc": 17, "breath_stat": 1, "breath_name": "Fire Breath"}, "Armored Wolf": {"kind": "Armored Wolf", "race": "Medium Beast", "cr": "1/4", "hp": 11, "max_hp": 11, "ac": 13, "natural_ac": 13, "speed": 40, "stats": [14, 15, 12, 3, 12, 6], "melee": ["Bite", 1, 6, 4, 2], "ranged_attack": [], "traits_list": ["pack", "prone"]}, "Wounded Owlbear": {"kind": "Wounded Owlbear", "race": "Large Monstrosity", "cr": "3", "hp": 40, "max_hp": 40, "ac": 13, "natural_ac": 13, "speed": 40, "stats": [20, 12, 17, 3, 12, 7], "melee": ["Rend", 2, 8, 7, 5], "ranged_attack": [], "traits_list": ["multi"]}, "Flame": {"kind": "Flame", "race": "Large Beast", "cr": "2", "hp": 47, "max_hp": 47, "ac": 14, "natural_ac": 14, "speed": 50, "stats": [17, 15, 15, 12, 14, 8], "melee": ["Bite", 1, 6, 5, 3], "ranged_attack": [], "traits_list": ["pack", "prone", "breath"], "breath_range": 15, "breath_dice": 2, "breath_sides": 8, "breath_dc": 13, "breath_stat": 1, "breath_name": "Fire Breath", "breath_line": false}, "Bolt": {"kind": "Bolt", "race": "Large Beast", "cr": "2", "hp": 47, "max_hp": 47, "ac": 14, "natural_ac": 14, "speed": 50, "stats": [17, 15, 15, 12, 14, 8], "melee": ["Bite", 1, 6, 5, 3], "ranged_attack": [], "traits_list": ["pack", "prone", "breath"], "breath_range": 30, "breath_dice": 2, "breath_sides": 8, "breath_dc": 13, "breath_stat": 1, "breath_name": "Lightning Breath", "breath_line": true}}
+var selected := -1
+var sheet: AcceptDialog
+var seed_label: Label
+var seed_value := 0
+var order: Array = []
+var tracker: HBoxContainer
+var log_text: RichTextLabel
+var turn := 0
+var round_no := 1
+var busy := false
+const HeroPlan=preload("res://hero_plan.gd")
+var auto_combat := false
+var auto_action_epoch := -1
+var deck
+const Reports=preload("res://battle_report.gd")
+var watch=preload("res://combat_watch.gd").new()
+var auto_button: Button
+var finished := false
+var generation := 0
+var turn_label: Label
+var end_button: Button
+var disengage_button: Button
+var attack_button: Button
+var dodge_button: Button
+var dash_button: Button
+var search_button:Button
+var hide_button: Button
+var targeting := false
+var bonus_status: Label
+var swap_button: Button
+var prone_button: Button
+var log_history := ""
+var log_view: AcceptDialog
+var other_status: Label
+const SOUNDS = {
+	"ice_storm":preload("res://audio/ice_storm.wav"),
+	"fireball":preload("res://audio/fireball.wav"),
+ "burning_web": preload("res://audio/burning_web.wav"),
+ "lightning_breath": preload("res://audio/lightning_breath.wav"),
+ "fire_breath": preload("res://audio/fire_breath.wav"),
+ "poison_breath": preload("res://audio/poison_breath.wav"),
+ "fire_bolt": preload("res://audio/fire_bolt.wav"),
+ "ray_of_frost": preload("res://audio/ray_of_frost.wav"),
+ "shocking_grasp": preload("res://audio/shocking_grasp.wav"),
+ "magic_missile": preload("res://audio/magic_missile.wav"),
+ "burning_hands": preload("res://audio/burning_hands.wav"),
+ "thunderwave": preload("res://audio/thunderwave.wav"),
+ "mage_armor": preload("res://audio/mage_armor.wav"),
+ "scorching_ray": preload("res://audio/scorching_ray.wav"),
+ "shatter": preload("res://audio/shatter.wav"),
+ "cure_wounds": preload("res://audio/cure_wounds.wav"),
+ "longstrider": preload("res://audio/longstrider.wav"),
+ "entangle": preload("res://audio/entangle.wav"),
+ "fog_cloud": preload("res://audio/fog_cloud.wav"),
+ "hunters_mark": preload("res://audio/hunters_mark.wav"),
+
+ "heal": preload("res://audio/heal.wav"),
+ "spell": preload("res://audio/spell.wav"),
+ "critical": preload("res://audio/critical.wav"),
+ "hit": preload("res://audio/hit.wav"),
+ "miss": preload("res://audio/miss.wav"),
+ "death": preload("res://audio/death.wav"),
+ "footstep": preload("res://audio/footstep.wav"),
+ "swing": preload("res://audio/swing.wav"),
+ "arrow": preload("res://audio/arrow.wav"),
+ "throw": preload("res://audio/throw.wav")
+}
+func play_sound(kind: String):
+	if not sound.effects: return
+	var player := AudioStreamPlayer.new()
+	player.stream = SOUNDS[kind]
+	player.volume_db = -12.0 if kind == "footstep" else -5.0
+	add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play()
+
+var rogue_buttons: Array[Button] = []
+var turn_stamp: int = 0
+var active_summary: Label
+var class_box: VBoxContainer
+var action_status: Label
+var heroes := [
+	{'name':'Durgan Ironveil','race':'Dwarf','background':'Soldier','stats':[16,12,16,10,13,8],'hp':34,'ac':19,'speed':25,'style':'Defense','weapon':'Longsword +5, 1d8+3 slashing','gear':'Chain mail, shield, longsword, explorer pack','skills':'Athletics +5, Intimidation +1, Perception +3, Survival +3','traits':'Darkvision 60 ft.; Dwarven Resilience; Dwarven Toughness; Stonecunning (exploration pending)'},
+	{'name':'Kaelen Stormward','race':'Human','background':'Sage','stats':[8,14,14,17,12,10],'hp':20,'ac':12,'speed':30,'style':'Evocation','weapon':'Dagger +4, 1d4+2 piercing','gear':'Dagger, spellbook, arcane focus','skills':'Arcana +7, History +5, Investigation +5, Insight +3','traits':'Resourceful; Skillful; Versatile (origin feat pending)'},
+	{'name':'Sylas Thornbrook','race':'High elf','background':'Outlander','stats':[10,17,14,12,13,8],'hp':28,'ac':15,'speed':30,'style':'Archery','weapon':'Rapier +5, 1d8+3 piercing; longbow +7','gear':'Studded leather, longbow, rapier, 20 arrows','skills':'Perception +3, Athletics +2, Survival +3, Acrobatics +5, Insight +3','traits':'Darkvision 60 ft.; Fey Ancestry; Trance; Minor Illusion cantrip'},
+	{'name':'Pippa Quickshadow','race':'Small Halfling','background':'Criminal','stats':[8,17,14,12,13,10],'hp':24,'ac':15,'speed':30,'style':'Thief','weapon':'Shortsword +5, 1d6+3 piercing','gear':'Studded leather, shortsword, daggers, shortbow','skills':'Stealth +7, Sleight of Hand +7, Acrobatics +5, Perception +3, Investigation +3, Deception +2','traits':'Luck; Brave; Halfling Nimbleness and Naturally Stealthy (reference only)'}]
+func load_adventure_font(bold: bool = false) -> Font:
+	# Load the user's locally installed Dalelands Uncial font; no font is bundled.
+	var preferred: String = "dalelandsuncialbold-" if bold else "dalelandsuncial-"
+	for folder in ["res://", "res://fonts/"]:
+		if not DirAccess.dir_exists_absolute(folder): continue
+		for filename in DirAccess.get_files_at(folder):
+			if not filename.to_lower().begins_with(preferred) or not filename.to_lower().ends_with(".ttf"): continue
+			var path: String = folder + filename
+			if ResourceLoader.exists(path):
+				var imported := load(path) as Font
+				if imported != null: return imported
+			var raw := FontFile.new()
+			if raw.load_dynamic_font(path) == OK: return raw
+	if bold: return load_adventure_font(false)
+	return ThemeDB.fallback_font
+
+const Folio=preload("res://folio.gd")
+const SceneScroll=preload("res://scene_scroll.gd")
+var heading_font: Font
+
+var sound=preload("res://soundscape.gd").new()
+const Delve=preload("res://delve/run.gd")
+var delve_setup=false
+
+const Relics=preload("res://overworld/relics.gd")
+
+func _ready():
+	Relics.install(self)
+	Delve.Loot.install(self)
+	Catalogue.load_config()
+	get_tree().auto_accept_quit=false
+	add_child(sound)
+	rng.randomize()
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	var theme_new := Theme.new()
+	theme_new.default_font_size = 14
+	var adventure_font: Font = load_adventure_font()
+	heading_font = load_adventure_font(true)
+	theme_new.set_font("font", "Label", adventure_font)
+	theme_new.set_font("font", "Button", adventure_font)
+	theme_new.set_font("font", "CheckBox", adventure_font)
+	theme_new.set_font("font", "CheckButton", adventure_font)
+	theme_new.set_font("font", "OptionButton", adventure_font)
+	theme_new.set_font("font", "TabContainer", adventure_font)
+	theme = Folio.apply(theme_new)
+	load_modules()
+	load_guild()
+	show_start()
+func reset_ui(menu:=false,creating:=false):
+	if MapTargets.active(self):map_selector.finish(false)
+	resume_view={}
+	Engine.max_fps=60
+	OS.low_processor_usage_mode=false
+	OS.low_processor_usage_mode_sleep_usec=6900
+	auto_combat = false
+	watch.reason=""
+	modal_pending = false
+	generation += 1
+	busy = false
+	targeting = false
+	for child in get_children():
+		if child==sound: continue
+		remove_child(child)
+		child.queue_free()
+	var bg=preload("res://vista.gd").new()
+	bg.scene_id=3 if adventure_battle else (int(rules().get("background",2)) if in_exploration else 0)
+	if creating:sound.change(sound.CREATION)
+	elif in_exploration and not campaign.is_empty():
+		sound.location(campaign)
+	elif not adventure_battle and not skirmish.active:sound.change(13 if menu else 22)
+	add_child(bg)
+	var margins := MarginContainer.new()
+	margins.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ['left','right','top','bottom']: margins.add_theme_constant_override('margin_'+side,16)
+	add_child(margins)
+	root = VBoxContainer.new()
+	root.clip_contents = true
+	root.add_theme_constant_override('separation',5)
+	margins.add_child(root)
+func label(parent: Node, value: String, font_size := 17, color := Color('#e6e0d2')) -> Label:
+	var l := Label.new()
+	l.text = value
+	l.add_theme_font_size_override('font_size',font_size)
+	if font_size >= 22 and heading_font != null: l.add_theme_font_override('font',heading_font)
+	l.add_theme_color_override('font_color',Folio.text_color(parent,color,font_size))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(l)
+	if parent is HBoxContainer:
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.custom_minimum_size.x = 80
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return l
+var decision_snapshot=PackedByteArray()
+var decision_frame=-1
+func button(parent: Node, title: String, callback: Callable) -> Button:
+	var b: Button = preload("res://trait_chip.gd").new()
+	b.text = title
+	b.tooltip_text={
+		"Expand":"Open the full combat log, including dice and damage.",
+		"Restart from map":"Return to the choice or step that led to this encounter.",
+		"Rules":"Browse the offline rules and spell reference.",
+		"Journal":"Browse locations, discoveries, next steps and the journey log.",
+		"Field magic":"Choose a conscious caster and a prepared spell with a valid target.",
+		"Prepare Spells":"Choose which spells to ready at the next long rest.",
+		"Short Rest":"Spend Hit Dice to heal and recover short-rest abilities.",
+		"Long Rest":"Prepare spells and recover health, spell slots and class resources.",
+		"Begin night watch":"Commit to camp. Spells and resources refresh at dawn, after any interruption.",
+		"Travel":"Follow a road to an adjoining location.",
+		"Save & Main Menu":"Save this party and its current position, then return to the title screen.",
+		"Prophecy":"Read your party’s clues and recorded deeds.",
+		"Cast Spell":"Browse prepared spells and choose a casting level.",
+		"Prepare visible":"Prepare all spells matching this filter.",
+		"Clear visible":"Uncheck all spells matching this filter."
+	}.get(title,"")
+	b.pressed.connect(sound.cue.bind("select"))
+	if in_exploration:b.pressed.connect(Journeys.mark.bind(self,true))
+	b.pressed.connect(func():
+		# Prone reminder: once per turn, only on a move/attack attempt (incl. Attack button).
+		# End Turn and every other button pass straight through - End Turn has its own single confirm.
+		var meth=callback.get_method()
+		if meth=="toggle_prone" or meth=="request_end_turn":callback.call()
+		elif meth in ["toggle_attack"] and ProneNotice.prompt(self,"attack"):pass
+		elif meth in ["dash","disengage","dodge","hide_action"] and ProneNotice.prompt(self,"action"):pass
+		else:callback.call())
+	if parent is HBoxContainer: b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	parent.add_child(b)
+	return b
+func popup_safe(window: Window, desired: Vector2i = Vector2i(720, 520), margin_ratio: float = 0.90):
+	var view: Vector2 = get_viewport_rect().size
+	var width: int = mini(int(desired.x), int(view.x * margin_ratio))
+	var height: int = mini(int(desired.y), int(view.y * margin_ratio))
+	window.popup_centered(Vector2i(width, height))
+func center_menu() -> VBoxContainer:
+	var center := CenterContainer.new()
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(center)
+	var box := VBoxContainer.new()
+	box.custom_minimum_size.x = 520
+	box.add_theme_constant_override('separation',14)
+	center.add_child(box)
+	return box
+const Ancestry=preload("res://ancestry.gd")
+const Field=preload("res://field_magic.gd")
+const SpellsInScene=preload("res://scene_magic.gd")
+const Heritage=preload("res://heritage.gd")
+const Surge=preload("res://surges.gd")
+const BoyzTraits=preload("res://boyz_traits.gd")
+const NewPaths=preload("res://new_paths.gd")
+const Paths=preload("res://paths.gd")
+const Catalogue=preload("res://catalogue.gd")
+const Reactions=preload("res://interrupts.gd")
+const Triggers=preload("res://triggers.gd")
+const Durations=preload("res://durations.gd")
+const Impact=preload("res://impact.gd")
+const Wild=preload("res://wild.gd")
+const Grove=preload("res://grove.gd")
+const Feral=preload("res://feral.gd")
+const Trail=preload("res://trail.gd")
+const Kit=preload("res://kit.gd")
+const Magic=preload("res://grimoire.gd")
+const CLASSES=Kit.NAMES
+var kit_button:Button
+var technique:Button
+const Progress=preload("res://progression.gd")
+const XP_LEVELS = [0,300,900,2700,6500,14000,23000,34000,48000,64000,85000,100000]
+const Modules=preload("res://modules.gd")
+const Journeys=preload("res://journeys.gd")
+var journey_id=""
+var journey_label=""
+var drivers={}
+var module_errors=[]
+
+func driver():
+	return drivers.get(campaign.get("module",""))
+func rules()->Dictionary:
+	var config=active_module().get("rules",{})
+	var result=config.duplicate()
+	if campaign.has("options"):result.merge(campaign.options,true)
+	# Existing saves may still contain the old milestone choice. North always uses earned XP.
+	if campaign.get("module","")=="stormking":
+		result.progression="xp"
+		result.bounty=config.get("bounty",{})
+		result.story_percent=clampi(int(result.get("story_percent",100)),0,100)
+		result.story_cap_percent=10
+		result.story_cap_per_hero=true
+	return result
+func world_mode()->bool:
+	return active_module().get("driver","")=="world"
+func foe_data(kind:String)->Dictionary:
+	if adventure_battle and active_module().get("foes",{}).has(kind):return active_module().foes[kind]
+	if MONSTERS.has(kind):return MONSTERS[kind]
+	for m in modules.values():
+		if kind in m.get("foes",{}):return m.foes[kind]
+	return {}
+var guild: Array = []
+var party_ids: Array = []
+var templates: Array = []
+var next_id: int = 1
+var guild_status := ""
+var spell_reference_index: int = -1
+var concentration_owner: int = -1
+
+func class_index(idx: int) -> int:
+	if idx < 0 or idx >= units.size() or not units[idx].hero: return -1
+	return CLASSES.find(str(units[idx].get("class","Fighter")))
+func hero_level(idx: int) -> int:
+	return int(units[idx].get("level",1))
+func caster_index() -> int:
+	return spell_reference_index if spell_reference_index >= 0 else int(order[turn])
+func wizard_bonus() -> int:
+	return Progress.pb(hero_level(caster_index()))+mod(units[caster_index()].stats[3])
+func ranger_dc() -> int:
+	return 8+Progress.pb(hero_level(caster_index()))+mod(units[caster_index()].stats[4])
+func make_record(template: int, name_text: String, species: String, stats: Array) -> Dictionary:
+	var h: Dictionary = templates[[0,1,2,3,0,3,0,2,3,0,1,1][template]].duplicate(true)
+	h.merge({"id":next_id,"name":name_text,"race":species,"class":CLASSES[template],"level":1,"xp":0,"stats":stats.duplicate(),"speed":30,"hp":Kit.DIE[template]+mod(int(stats[2]))+Ancestry.tough(species)},true)
+	h.max_hp = h.hp
+	h.style=Kit.STYLE[template]
+	if template==7:h.primal="Warden"
+	h.subclass = ""
+	h.equipment = {"Headgear":"","Cloak":"","Armor":Kit.ARMOR[template],"Gloves":"","Footwear":"Travel boots","Amulet":"","Ring 1":"","Ring 2":"","Main hand":Kit.MELEE[template],"Off hand":"Shield" if template in [0,6,7,9] else "","Instrument":""}
+	h.pack = [["Javelin","Explorer pack"],["Light Crossbow","Spellbook","Arcane focus","Explorer pack"],["Longbow","20 arrows","Explorer pack"],["Shortbow","20 arrows","Dagger","Dagger","Explorer pack"]][template] if template<4 else [Kit.RANGED[template],"Explorer pack"]
+	if template==7:h.pack.append("Quarterstaff")
+	h.ac = 19 if template == 0 else (10 if template == 1 else 11)+mod(int(stats[1]))
+	h.skills=", ".join(CREATOR_SKILLS[template].slice(0,2))
+	h.weapon=Kit.MELEE[template]
+	h.gear=", ".join(h.pack)
+	restore_resources(h,true)
+	recalc_record_ac(h)
+	h.traits=Ancestry.summary(species)
+	h.speed=Ancestry.entry(species).get("speed",30)
+	SpeciesCore.init(h)
+	if ExtendedSpecies.has(h,"Dwarven Stoutness"):h.stoutness_applied=true
+	if ExtendedSpecies.supported(h):h.speed=ExtendedSpecies.speed(h)
+	ExtendedSpecies.ensure(h)
+	Origin.ensure(h)
+	Magic.init_list(self,h)
+	next_id += 1
+	h.token=tokens.Doll.encode(tokens.Doll.randomize_look(species,CLASSES[template]))
+	return h
+var party_gold: float = 0.0
+var adventure_history: Array = []
+
+var shared_storage: Array = []
+var home_shop: bool = false
+var modules: Dictionary = {}
+var shop_character: int = -1
+
+func save_guild()->bool:
+	return Journeys.put(self)
+func load_guild():
+	Journeys.load_current(self)
+
+const Friends=preload("res://fellowship.gd")
+func guild_find(id: int) -> Dictionary:
+	if id<=-100:return Friends.find(self,id)
+	for h in guild:
+		if int(h.id) == id: return h
+	return {}
+var has_journey:=false
+var resume_view:Dictionary={}
+var skirmish=preload("res://skirmish.gd").new()
+func show_start():
+	sound.stop_prophecy()
+	Journeys.forget(self)
+	skirmish.restore(self)
+	in_exploration=false
+	adventure_battle=false
+	archive_completed()
+	if modules.is_empty():load_modules()
+	reset_ui(true)
+	Engine.max_fps=30
+	OS.low_processor_usage_mode=true
+	OS.low_processor_usage_mode_sleep_usec=33333
+	get_child(1).title_art=true
+	Catalogue.menu(self)
+	var left:=MarginContainer.new()
+	left.add_theme_constant_override("margin_left",75)
+	left.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	root.add_child(left)
+	var box:=VBoxContainer.new()
+	box.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	box.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	box.custom_minimum_size.x=480
+	box.add_theme_constant_override("separation",12)
+	left.add_child(box)
+	label(box,"IRONBOUND",54,Color("#e7c783")).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	label(box,"A D V E N T U R E    E N G I N E      /      5.1.18",15).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(Folio.Ornament.new())
+	button(box,"Dungeon Delve",Delve.menu.bind(self)).custom_minimum_size.y=52
+	button(box,"SUMMON THE BOYZ",preload("res://boyz.gd").summon.bind(self)).custom_minimum_size.y=52
+	var start:=button(box,"Start New Adventure",request_new)
+	var premade:=button(box,"Premade Heroes — 4 random adventurers",preload("res://premade_party.gd").create.bind(self))
+	var onward:=button(box,"Journey Onward",continue_adventure)
+	onward.disabled=not has_journey
+	var info:="No saved journey"
+	if has_journey:
+		info="Adventurers’ Guild   •   %d / 4 active"%party_ids.size()
+		if not campaign.is_empty():
+			info=module_title()+"   •   "+str(current_node().get("name",campaign.location))
+			if campaign.has("battle"):info+="   /   In combat"
+	if has_journey:info=journey_label.left(23)+"   /   "+info
+	label(box,info,16,Color("#ffe1a8")).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var runs:=button(box,"Saved Journeys",Journeys.library.bind(self))
+	var leave:=button(box,"Exit Game",exit_game)
+	var random_button=button(box,"RANDOM ENCOUNTER",skirmish.launch.bind(self))
+	box.move_child(random_button,leave.get_index())
+	random_button.disabled=party_ids.is_empty() or not FileAccess.file_exists("res://creatures.txt")
+	random_button.tooltip_text="Battle with copies of your active party. Any threat, no rewards or saved losses." if not random_button.disabled else "Add adventurers to your active party and install creatures.txt."
+	for b in [start,premade,onward,runs,leave,random_button]:
+		b.custom_minimum_size.y=52
+		b.add_theme_font_size_override("font_size",20)
+	color_action(onward if has_journey else start,Color("#76562f"))
+	(onward if has_journey else start).grab_focus()
+
+func remember_view(type:String,key:String):
+	resume_view={"type":type,"key":key,"location":campaign.location}
+
+func request_new():
+	fresh_start()
+
+func fresh_start():
+	reset_play_state()
+	journey_id=Journeys.allocate()
+	journey_label="Journey %02d"%(Journeys.ids().size()+1)
+	has_journey=false
+	save_guild()
+	show_party()
+
+func reset_play_state():
+	delve_setup=false
+	sound.stop_prophecy()
+	Journeys.forget(self)
+	generation+=1
+	in_exploration=false
+	adventure_battle=false
+	finished=false
+	encounter_parley_accepted=false
+	encounter_parley_offered=false
+	resume_view={}
+	show_data_exploration_map_only=false
+	guild=[]
+	party_ids=[]
+	heroes=templates.duplicate(true)
+	next_id=1
+	campaign={}
+	shared_storage=[]
+	adventure_history=[]
+	party_gold=0
+	shop_character=-1
+	home_shop=false
+	guild_status=""
+	exploration_message=""
+	draft={}
+	units=[]
+	order=[]
+	terrain={}
+	ground_items={}
+	objectives=null
+	log_history=""
+	module_encounter=""
+	roster=["Goblin","Goblin","Goblin"]
+
+func show_party():
+	archive_completed()
+	if not campaign.is_empty():
+		show_start()
+		return
+	var valid_ids: Array = []
+	for id in party_ids:
+		if valid_ids.size() < 4 and not valid_ids.has(int(id)) and not guild_find(int(id)).is_empty(): valid_ids.append(int(id))
+	party_ids = valid_ids
+	in_exploration=false
+	adventure_battle=false
+	reset_ui()
+	Hall.home(self)
+func start_test_setup():
+	adventure_battle = false
+	heroes.clear()
+	for id in party_ids:
+		var h := guild_find(int(id))
+		if not h.is_empty(): heroes.append(h.duplicate(true))
+	if heroes.size() >= 1 and heroes.size() <= 4: show_enemies()
+const CREATOR_ARRAYS = [[15,13,14,8,12,10],[8,13,14,15,12,10],[10,15,13,8,14,12],[8,15,14,12,13,10], [15,14,13,8,12,10],[8,14,13,12,10,15],[13,10,14,8,15,12],[8,14,13,12,15,10],[10,15,13,8,14,12],[15,10,13,8,12,14],[8,14,13,12,10,15],[8,14,13,12,10,15]]
+const CREATOR_SKILLS = [["Acrobatics","Animal Handling","Athletics","History","Insight","Intimidation","Perception","Persuasion","Survival"],["Arcana","History","Insight","Investigation","Medicine","Nature","Religion"],["Animal Handling","Athletics","Insight","Investigation","Nature","Perception","Stealth","Survival"],["Acrobatics","Athletics","Deception","Insight","Intimidation","Investigation","Perception","Persuasion","Sleight of Hand","Stealth"],["Animal Handling", "Athletics", "Intimidation", "Nature", "Perception", "Survival"], ["Acrobatics", "Animal Handling", "Arcana", "Athletics", "Deception", "History", "Insight", "Intimidation", "Investigation", "Medicine", "Nature", "Perception", "Performance", "Persuasion", "Religion", "Sleight of Hand", "Stealth", "Survival"], ["History", "Insight", "Medicine", "Persuasion", "Religion"], ["Animal Handling", "Arcana", "Insight", "Medicine", "Nature", "Perception", "Religion", "Survival"], ["Acrobatics", "Athletics", "History", "Insight", "Religion", "Stealth"], ["Athletics", "Insight", "Intimidation", "Medicine", "Persuasion", "Religion"], ["Arcana", "Deception", "Insight", "Intimidation", "Persuasion", "Religion"], ["Arcana", "Deception", "History", "Intimidation", "Investigation", "Nature", "Religion"]]
+const CREATOR_BG = preload("res://backgrounds.gd").DATA
+const ABILITY_NAMES = ["Strength","Dexterity","Constitution","Intelligence","Wisdom","Charisma"]
+var draft: Dictionary = {}
+var creator_step: int = 0
+var selected_score: int = -1
+func create_character(replacing:int=-1):
+	draft = {"name":"","class_id":0,"species":"Human","scores":CREATOR_ARRAYS[0].duplicate(),"background":"Soldier","boost":0,"minor":2,"skills":[],"expertise":[]}
+	draft.token=tokens.Doll.encode(tokens.Doll.randomize_look(draft.species,CLASSES[0]))
+	if replacing>=0:draft.replace_id=replacing
+	creator_step = 0
+	selected_score = -1
+	creator_screen()
+func creator_pick_class(ci: int):
+	draft.erase("initial_magic")
+	draft.class_id = ci
+	var look=tokens.Doll.decode(draft.get("token",""))
+	if not look.is_empty():
+		var style=tokens.Doll.class_style(CLASSES[ci]);look.headwear=style[0];look.outfit=style[1];look.gear=style[2];draft.token=tokens.Doll.encode(look)
+	draft.scores = CREATOR_ARRAYS[ci].duplicate()
+	draft.background = ["Soldier","Sage","Soldier","Criminal","Soldier","Acolyte","Acolyte","Acolyte","Soldier","Soldier","Acolyte","Acolyte"][ci]
+	var allowed: Array = CREATOR_BG[draft.background][0]
+	var ranked: Array = allowed.duplicate()
+	ranked.sort_custom(func(a,b): return int(draft.scores[a]) > int(draft.scores[b]))
+	draft.boost = ranked[0]
+	draft.minor = ranked[1]
+	draft.skills = []
+	draft.expertise = []
+	selected_score = -1
+	creator_screen()
+func creator_swap(i: int):
+	if selected_score == -1: selected_score = i
+	else:
+		var old: int = draft.scores[i]
+		draft.scores[i] = draft.scores[selected_score]
+		draft.scores[selected_score] = old
+		selected_score = -1
+	creator_screen()
+func creator_toggle(key: String,value: String,limit: int,checked: bool):
+	var values: Array = draft[key]
+	if checked and values.size() < limit and not values.has(value): values.append(value)
+	if not checked: values.erase(value)
+	if key == "skills": draft.expertise = []
+	creator_screen()
+func creator_final_stats() -> Array:
+	var scores: Array = draft.scores.duplicate()
+	scores[int(draft.boost)] += 2
+	scores[int(draft.minor)] += 1
+	return scores
+func creator_all_skills() -> Array:
+	var skills: Array = CREATOR_BG[draft.background][1].duplicate()
+	for sk in draft.skills:
+		if not skills.has(sk): skills.append(sk)
+	return skills
+func creator_next():
+	if creator_step < 4:
+		creator_step += 1
+		creator_screen()
+		return
+	var initial=Training.initial(self,draft.class_id)
+	if Kit.caster(initial) and not Training.valid_start(self,initial):return
+	var h := make_record(int(draft.class_id),str(draft.name).strip_edges(),str(draft.species),creator_final_stats())
+	SpeciesCore.apply_draft(self,h)
+	ExtendedSpecies.apply_draft(self,h)
+	if draft.has("origin_preview"):Origin.copy_choices(draft.origin_preview,h)
+	if Heritage.drake(self,h):h.dragon=draft.get("dragon","Red")
+	if Wild.druid(h):
+		h.primal=initial.primal
+		if h.primal=="Magician":
+			h.equipment["Main hand"]="Dagger"
+			h.weapon="Dagger"
+	if Kit.caster(h):
+		h.prepared=draft.initial_magic[0]+draft.initial_magic[1]
+		if Kit.index(h)==1:h.wizard_book=draft.initial_magic[1]+draft.initial_magic[2]
+		h.picked_spells=true
+	h.token = tokens.choice(draft)
+	h.background = draft.background
+	h.origin_feat = CREATOR_BG[draft.background][2]
+	h.tool_proficiency = CREATOR_BG[draft.background][3]
+	Origin.ensure(h)
+	h.standard_array = draft.scores.duplicate()
+	var skills: Array = creator_all_skills()
+	for i in range(skills.size()):
+		if draft.expertise.has(skills[i]): skills[i] += " (Expertise)"
+	h.skills = ", ".join(PackedStringArray(skills))
+	recalc_record_ac(h)
+	Carry.fit_record(self,h)
+	guild.append(h)
+	if draft.has("replace_id"):
+		Records.replace(self,draft.replace_id,h.id)
+		return
+	if party_ids.size()<4:party_ids.append(h.id)
+	save_guild()
+	show_party()
+func creator_screen():
+	reset_ui(false,true)
+	Folio.creation(self)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root.add_child(scroll)
+	var page := VBoxContainer.new()
+	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page.add_theme_constant_override("separation",10)
+	scroll.add_child(page)
+	var footer := HBoxContainer.new()
+	root.add_child(footer)
+	button(footer,"Cancel",show_exploration if draft.has("replace_id") else show_party)
+	var back := button(footer,"Back",func(): creator_step -= 1; creator_screen())
+	back.disabled = creator_step == 0
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(spacer)
+	var next := button(footer,"Finish & Save" if creator_step == 4 else "Next →",creator_next)
+	next.custom_minimum_size = Vector2(180,44)
+	color_action(next,Color("#73512a"))
+	if creator_step>0:
+		page=book_frame(page,Color("#25393d"))
+	var ci: int = draft.class_id
+	match creator_step:
+		0:
+			var layout := HBoxContainer.new()
+			layout.add_theme_constant_override("separation",16)
+			page.add_child(layout)
+			var identity := book_frame(layout,Color("#263b43"))
+			Folio.paper(identity)
+			var gallery := book_frame(layout,Color("#1e333f"))
+			var picker = tokens.Picker.new()
+			gallery.add_child(picker)
+			draft.token = tokens.choice(draft)
+			picker.setup(self,CLASSES[ci],draft.token,draft.species)
+			picker.chosen.connect(func(key): draft.token = key)
+			label(identity,"Name",18)
+			var name_edit := LineEdit.new()
+			name_edit.text = draft.name
+			name_edit.placeholder_text = "Character name"
+			name_edit.max_length = 40
+			identity.add_child(name_edit)
+			next.disabled = str(draft.name).strip_edges().is_empty()
+			name_edit.text_changed.connect(func(value): draft.name = value; next.disabled = value.strip_edges().is_empty())
+			label(identity,"Class",18)
+			var classes := OptionButton.new()
+			for c in CLASSES: classes.add_item(c)
+			classes.name = "Profession"
+			classes.select(ci)
+			identity.add_child(classes)
+			classes.item_selected.connect(creator_pick_class)
+			label(identity,Kit.STYLE[ci]+"   /   Level 3 • "+" or ".join(Paths.PAIRS[ci]),16)
+			if ci==7:
+				label(identity,"Primal Order",17)
+				var primal=Training.select_box(identity,["Warden","Magician"])
+				primal.select(int(draft.get("primal","Warden")=="Magician"))
+				primal.item_selected.connect(func(j):
+					draft.primal=["Warden","Magician"][j]
+					draft.erase("initial_magic"))
+				label(identity,"Warden trains with martial weapons and medium armor. Magician learns an extra cantrip and adds Wisdom to Arcana and Nature.",14)
+			label(identity,"Species",18)
+			Ancestry.picker(self,identity,picker.suggest)
+			SpeciesCore.picker(self,identity)
+			ExtendedSpecies.picker(self,identity)
+		1:
+			Heritage.picker(self,page)
+			label(page,"Recommended standard array for "+CLASSES[ci]+". Click two scores to swap them. No manual editing.",17)
+			var grid := GridContainer.new()
+			grid.columns = 3
+			page.add_child(grid)
+			for i in range(6):
+				var tile := button(grid,"%s\n%d (%s)"%[ABILITY_NAMES[i],draft.scores[i],signed(mod(draft.scores[i]))],creator_swap.bind(i))
+				tile.custom_minimum_size = Vector2(190,90)
+				tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				if selected_score == i: color_action(tile,Color("#85703b"))
+			button(page,"Restore recommended array",func(): draft.scores = CREATOR_ARRAYS[ci].duplicate(); selected_score = -1; creator_screen())
+		2:
+			label(page,"Choose a background — SRD and Ironbound origins",20)
+			label(page,"Acolyte, Criminal, Sage and Soldier are SRD choices. All others are Ironbound variants with the listed feats and skills.",14)
+			for bg in CREATOR_BG:
+				var data: Array = CREATOR_BG[bg]
+				var pick := button(page,("SELECTED • " if draft.background == bg else "")+bg+"  |  "+", ".join(PackedStringArray(data[1]))+"  |  "+data[2],creator_background.bind(bg))
+				if draft.background == bg: color_action(pick,Color("#526c46"))
+			label(page,"Background ability increases (+2 and +1 to different abilities)",17)
+			for key in ["boost","minor"]:
+				var opts := OptionButton.new()
+				for stat in CREATOR_BG[draft.background][0]: opts.add_item(("+2 " if key == "boost" else "+1 ")+ABILITY_NAMES[stat],stat)
+				opts.select(opts.get_item_index(int(draft[key])))
+				page.add_child(opts)
+				opts.item_selected.connect(creator_boost.bind(opts,key))
+			label(page,"Final scores: "+str(creator_final_stats()),16)
+		3:
+			var limit: int = [2,2,3,4,2,3,2,2,2,2,2,2][ci]
+			var granted: Array = CREATOR_BG[draft.background][1]
+			label(page,"Background skills: "+", ".join(PackedStringArray(granted)),16)
+			label(page,"Choose %d class skills (%d selected)"%[limit,draft.skills.size()],18)
+			var choices := GridContainer.new()
+			choices.columns = 3
+			page.add_child(choices)
+			for sk in CREATOR_SKILLS[ci]:
+				if granted.has(sk): continue
+				var check := CheckBox.new()
+				check.text = sk
+				check.button_pressed = draft.skills.has(sk)
+				check.disabled = not check.button_pressed and draft.skills.size() >= limit
+				choices.add_child(check)
+				check.toggled.connect(func(on): creator_toggle("skills",sk,limit,on))
+			next.disabled = draft.skills.size() != limit
+			if ci == 3:
+				label(page,"Expertise — choose two trained skills",18)
+				for sk in creator_all_skills():
+					var check := CheckBox.new()
+					check.text = sk
+					check.button_pressed = draft.expertise.has(sk)
+					check.disabled = not check.button_pressed and draft.expertise.size() >= 2
+					page.add_child(check)
+					check.toggled.connect(func(on): creator_toggle("expertise",sk,2,on))
+				next.disabled = next.disabled or draft.expertise.size() != 2
+		4:
+			var review := tokens.header(page,tokens.hero(tokens.choice(draft),CLASSES[ci]),80)
+			label(review,str(draft.name)+" • "+str(draft.species)+" • "+CLASSES[ci]+" 1",25,Color("#e7c783"))
+			label(review,"Background: "+str(draft.background)+" | Origin feat: "+str(CREATOR_BG[draft.background][2]),17)
+			label(page,"Scores: "+str(creator_final_stats()),18)
+			label(page,"Skills: "+", ".join(PackedStringArray(creator_all_skills())),17)
+			label(page,"Class starting equipment is applied automatically. Review your inherited skills and Origin feat choices below.",15)
+			var signature=str(draft.species)+"/"+str(draft.background)
+			if draft.get("origin_preview_key","")!=signature:
+				draft.origin_preview={"race":draft.species,"background":draft.background,"origin_feat":CREATOR_BG[draft.background][2],"level":1,"skills":", ".join(creator_all_skills())}
+				draft.origin_preview_key=signature
+			for key in ["species_lineage","species_ability"]:
+				if draft.has(key):draft.origin_preview[key]=draft[key]
+			Origin.page(self,page,draft.origin_preview)
+			var initial=Training.initial(self,ci)
+			if Kit.caster(initial):Training.starting(self,page,initial,next)
+func creator_background(bg: String):
+	draft.background = bg
+	var ranked: Array = CREATOR_BG[bg][0].duplicate()
+	ranked.sort_custom(func(a,b): return int(draft.scores[a]) > int(draft.scores[b]))
+	draft.boost = ranked[0]
+	draft.minor = ranked[1]
+	draft.skills = []
+	draft.expertise = []
+	creator_screen()
+func creator_boost(i: int,opts: OptionButton,key: String):
+	var other: String = "minor" if key == "boost" else "boost"
+	var old: int = draft[key]
+	draft[key] = opts.get_item_id(i)
+	if draft[key] == draft[other]: draft[other] = old
+	creator_screen()
+func guild_record(id: int):
+	manage_adventure_inventory(id,false)
+const Training=preload("res://training.gd")
+func guild_level_up(id:int):
+	Training.open(self,guild_find(id),in_exploration)
+var monster_sort := "NAME"
+var monster_ascending := true
+const ENCOUNTER_LIMIT = 12
+func monster_entry(key: String) -> Dictionary:
+	return {"race":"Small Fey (goblinoid)","cr":"1/4","hp":10,"ac":15,"melee":["Scimitar",1,6,4,2]} if key == "Goblin" else foe_data(key)
+func cr_value(value: String) -> float:
+	if value=="adapted":return -1.0
+	var parts := value.split("/")
+	return float(parts[0])/float(parts[1]) if parts.size() == 2 else float(value)
+func monster_sort_value(key: String):
+	var m: Dictionary = monster_entry(key)
+	match monster_sort:
+		"CR": return cr_value(str(m.cr))
+		"TYPE": return str(m.race).get_slice(" ",1)
+		"SIZE": return ["Tiny","Small","Medium","Large","Huge","Gargantuan"].find(str(m.race).get_slice(" ",0))
+	return key
+func sort_monsters(a: String,b: String) -> bool:
+	var av = monster_sort_value(a)
+	var bv = monster_sort_value(b)
+	if av == bv: return a < b
+	return av < bv if monster_ascending else av > bv
+func change_monster_sort(key: String):
+	if monster_sort == key: monster_ascending = not monster_ascending
+	else:
+		monster_sort = key
+		monster_ascending = true
+	show_enemies()
+func add_monsters(key: String,quantity: SpinBox):
+	for i in range(mini(int(quantity.value),ENCOUNTER_LIMIT-roster.size())): roster.append(key)
+	show_enemies()
+func remove_monster(index: int):
+	roster.remove_at(index)
+	show_enemies()
+func show_enemies():
+	reset_ui()
+	label(root,"ENCOUNTER BUILDER",30,Color("#e7c783"))
+	var split := HBoxContainer.new()
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(split)
+	var left := panel(split)
+	left.get_parent().size_flags_horizontal = Control.SIZE_FILL
+	left.custom_minimum_size.x = 210
+	label(left,"SELECTED (%d/%d)"%[roster.size(),ENCOUNTER_LIMIT],18)
+	for i in range(roster.size()):
+		var line := HBoxContainer.new()
+		left.add_child(line)
+		var summary_box := tokens.header(line,tokens.foe(roster[i]),22)
+		summary_box.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label(summary_box,roster[i],13)
+		button(line,"−",remove_monster.bind(i))
+	button(left,"Clear",func(): roster.clear(); show_enemies())
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.add_child(scroll)
+	var right := panel(scroll)
+	right.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label(right,"AVAILABLE MONSTERS",18,Color("#e7c783"))
+	var table := GridContainer.new()
+	table.columns = 9
+	table.add_theme_constant_override("h_separation",8)
+	table.add_theme_constant_override("v_separation",3)
+	right.add_child(table)
+	for key in ["NAME","CR","TYPE","SIZE"]:
+		var header := button(table,key+(" ↑" if monster_ascending else " ↓") if monster_sort == key else key,change_monster_sort.bind(key))
+		header.add_theme_font_size_override("font_size",12)
+	for key in ["HP","AC","MAIN ATTACK","QTY","ADD"]: label(table,key,12,Color("#e7c783"))
+	var names: Array = ["Goblin"] + MONSTERS.keys()
+	for m in modules.values():
+		for key in m.get("foes",{}):
+			if not names.has(key): names.append(key)
+	names.sort_custom(sort_monsters)
+	for key in names:
+		var m: Dictionary = monster_entry(key)
+		var w: Array = m.melee
+		var summary_box := tokens.header(table,tokens.foe(key),30)
+		label(summary_box,key,12).autowrap_mode = TextServer.AUTOWRAP_OFF
+		for value in [m.cr,str(m.race).get_slice(" ",1),str(m.race).get_slice(" ",0),m.hp,m.ac,"%s %s to hit • %s"%[w[0],signed(int(w[3])),dice_range(int(w[1]),int(w[2]),int(w[4]))]]:
+			var cell := label(table,str(value),12)
+			cell.autowrap_mode = TextServer.AUTOWRAP_OFF
+		var qty := SpinBox.new()
+		qty.min_value = 1
+		qty.max_value = maxi(1,ENCOUNTER_LIMIT-roster.size())
+		qty.value = 1
+		qty.custom_minimum_size.x = 65
+		qty.get_line_edit().add_theme_font_size_override("font_size",12)
+		table.add_child(qty)
+		button(table,"+",add_monsters.bind(key,qty)).disabled = roster.size() >= ENCOUNTER_LIMIT
+	button(root,"Generate Battlefield",new_battle).disabled = roster.is_empty()
+	button(root,"Back",show_party)
+func mod(score: int) -> int:
+	return floori((score-10)/2.0)
+func signed(value: int) -> String:
+	return ('+' if value >= 0 else '') + str(value)
+var landscape:Dictionary={}
+const Deployment=preload("res://deployment.gd")
+var opening={}
+# Simulation callers can opt out of the interactive pre-battle phase.
+var interactive_opening=true
+func new_battle():
+	wall_points.clear()
+	landscape={}
+	seed_value = rng.randi()
+	var map_rng := RandomNumberGenerator.new()
+	map_rng.seed = seed_value
+	terrain.clear()
+	ground_items.clear()
+	vines.clear()
+	fog.clear()
+	concentration = ""
+	spell_choice = ""
+	mark_target = -1
+	mark_charges = 2
+	concentration_owner = -1
+	spell_reference_index = -1
+	var variant: int = map_rng.randi_range(0,8)
+	var dimensions: Array[Vector2i] = [Vector2i(12,12),Vector2i(23,8),Vector2i(28,22),Vector2i(26,18),Vector2i(34,26),Vector2i(76,44),Vector2i(38,24),Vector2i(24,20),Vector2i(40,14)]
+	map_size = dimensions[variant] + Vector2i(map_rng.randi_range(-2,4),map_rng.randi_range(0,4))
+	if roster.any(func(k): return MONSTERS.has(k) and str(MONSTERS[k].race).begins_with("Large")):
+		map_size.x = maxi(map_size.x,18)
+		map_size.y = maxi(map_size.y,10)
+		map_size.x = maxi(map_size.x, 8 + 2 * ceili(roster.size()/4.0))
+	map_title = ["Ruined Hall","Long Corridor","Woodland Clearing","River Crossing","Ruined Castle","The Great Battlefield","Forest Road Ambush","Bandit Encampment","Rocky Mountain Pass"][variant]
+	if variant in [0,1,4]:
+		for y in range(map_size.y):
+			for x in range(map_size.x):
+				if x == 0 or y == 0 or x == map_size.x-1 or y == map_size.y-1:
+					if variant != 4 or map_rng.randf() < .75: terrain[Vector2i(x,y)] = 'wall'
+	if variant == 0 or variant == 1:
+		for i in range(5):
+			var p := Vector2i(map_rng.randi_range(4,map_size.x-5),map_rng.randi_range(2,map_size.y-3))
+			terrain[p] = 'wall' if i < 3 else 'table'
+	elif variant == 3:
+		var bridge_y: int = map_rng.randi_range(4,map_size.y-5)
+		var middle: int = floori(map_size.x/2.0)
+		for y in range(map_size.y):
+			for x in range(middle-1,middle+2):
+				if absi(y-bridge_y)>1: terrain[Vector2i(x,y)] = 'river'
+		for i in range(12):
+			var p := Vector2i(map_rng.randi_range(4,map_size.x-5),map_rng.randi_range(1,map_size.y-2))
+			if absi(p.x-middle)>4: terrain[p] = 'boulder'
+	elif variant == 4:
+		# Broken room partitions with wide gateways and a central courtyard.
+		for x in [floori(map_size.x*.30),floori(map_size.x*.70)]:
+			var gate: int = map_rng.randi_range(4,map_size.y-5)
+			for y in range(2,map_size.y-2):
+				if absi(y-gate)>1 and map_rng.randf()<.85: terrain[Vector2i(x,y)] = 'wall'
+		for i in range(35):
+			var p := Vector2i(map_rng.randi_range(4,map_size.x-5),map_rng.randi_range(2,map_size.y-3))
+			if not terrain.has(p): terrain[p] = 'table' if i%4==0 else 'boulder'
+	else:
+		var obstacles: int = {2:65,5:100,6:130,7:42,8:90}[variant]
+		var mid_y: int = floori(map_size.y/2.0)
+		for i in range(obstacles):
+			var p := Vector2i(map_rng.randi_range(4,map_size.x-5),map_rng.randi_range(1,map_size.y-2))
+			if variant in [6,8] and absi(p.y-mid_y)<=2: continue
+			if variant == 7:
+				terrain[p] = 'wall' if i%5==0 else ('table' if i%2==0 else 'tree')
+			elif variant == 8: terrain[p] = 'boulder'
+			else: terrain[p] = 'tree' if i%3!=0 else 'boulder'
+	# Ensure a traversable lane between the sides (bridge map already has its own crossing).
+	if variant != 3:
+		for x in range(1,map_size.x-1):
+			for dy in [0,1]: terrain.erase(Vector2i(x,floori(map_size.y/2.0)+dy))
+	# Clear spawn columns, including the second column used by large enemy groups.
+	for y in range(1,map_size.y-1):
